@@ -1,52 +1,26 @@
 <div align="center">
 
-<p>
-  <img src="docs/douyin-icon.png" width="56" height="56" alt="MyDouyin 抖音图标">
-  &nbsp;
-  <img src="docs/hongguo-icon.png" width="56" height="56" alt="MyHongguo 红果短剧图标">
-  &nbsp;
-  <img src="docs/tiktok-icon.png" width="56" height="56" alt="MyTikTok 图标">
-  &nbsp;
-  <img src="docs/bilibili-icon.png" width="56" height="56" alt="MyBili 哔哩哔哩图标">
-  &nbsp;
-  <img src="docs/youtube-icon.png" width="56" height="56" alt="MyYouTube 图标">
-  &nbsp;
-  <img src="docs/renren-icon.png" width="56" height="56" alt="MyRenren 人人视频图标">
-  &nbsp;
-  <img src="docs/tvbox-icon.png" width="56" height="56" alt="MyTV 影视图标">
-  &nbsp;
-  <img src="docs/fanqie-icon.png" width="56" height="56" alt="MyFanqie 番茄小说图标">
-  &nbsp;
-  <img src="docs/live-icon.png" width="56" height="56" alt="MyLive 聚合直播图标">
-  &nbsp;
-  <img src="docs/ximalaya-icon.png" width="56" height="56" alt="MyXimalaya 喜马拉雅图标">
-</p>
+# ONETV
 
-# MyDouyin
-
-**开源原生十合一视频、直播、小说与有声书多端客户端（macOS / Windows / Linux / Android / Android TV / iOS / Docker Web 与伴侣）**
+**Android TV 客户端 · 基于 [MyDouyin](https://github.com/margbug01/MyDouyin) 的修改版（Apache-2.0）**
 
 **简体中文** · [English](README.en.md)
 
-[![桌面端最新版](https://img.shields.io/github/v/release/margbug01/MyDouyin?style=flat-square&label=%E6%A1%8C%E9%9D%A2%E7%AB%AF&color=fe2c55)](https://github.com/margbug01/MyDouyin/releases/latest) [![移动端最新版 APK / IPA](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdl.imclawd.tech%2Fmydouyin%2Fmobile-latest.json&query=%24.version&label=Android%20%2F%20iOS&style=flat-square&color=3ddc84)](https://github.com/margbug01/MyDouyin/releases/tag/mobile-latest) [![iOS 未签名 IPA](https://img.shields.io/badge/iOS%2017%2B-%E6%9C%AA%E7%AD%BE%E5%90%8D%20IPA-111111?style=flat-square&logo=apple&logoColor=white)](https://github.com/margbug01/MyDouyin/releases/tag/mobile-latest) [![macOS 13+ Apple Silicon | Intel](https://img.shields.io/badge/macOS%2013%2B-Apple%20Silicon%20%7C%20Intel-111111?style=flat-square&logo=apple&logoColor=white)](https://github.com/margbug01/MyDouyin/releases/latest) [![Windows 10/11 x64 | ARM64](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64%20%7C%20ARM64-0078d4?style=flat-square)](https://github.com/margbug01/MyDouyin/releases/latest) ![Go + MyGo](https://img.shields.io/badge/Go-MyGo%20Native-00add8?style=flat-square&logo=go&logoColor=white) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square) ![Android TV](https://img.shields.io/badge/Android%20TV-API%2022%2B-3ddc84?style=flat-square&logo=android&logoColor=white) ![Kotlin + Compose for TV](https://img.shields.io/badge/Kotlin-Compose%20for%20TV-7f52ff?style=flat-square&logo=kotlin&logoColor=white) ![Go + MyGo](https://img.shields.io/badge/Go-MyGo%20Native-00add8?style=flat-square&logo=go&logoColor=white) ![Fork of MyDouyin](https://img.shields.io/badge/Fork%20of-margbug01%2FMyDouyin-181717?style=flat-square&logo=github&logoColor=white)
 
-[![Docker 伴侣最新版](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdl.imclawd.tech%2Fmydouyin%2Fcompanion-latest.json&query=%24.version&label=Docker%20Companion&style=flat-square&color=2496ed)](docker-compose.yml) [![Docker Web 最新版](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdl.imclawd.tech%2Fmydouyin%2Fupdate-linux-amd64.json&query=%24.version&label=Docker%20Web&style=flat-square&color=2496ed)](docker-compose.web.yml)
-
-[![Listed on Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/mydouyin)
-
-**[下载桌面端](https://github.com/margbug01/MyDouyin/releases/latest)** · **[下载 Android APK / iOS IPA](https://github.com/margbug01/MyDouyin/releases/tag/mobile-latest)** · **[官网加速下载](https://mydouyin.pages.dev/#install)**<br>
-[端侧兼容矩阵](#端侧与平台兼容矩阵) · [模式目录与详细文档](#内置模式与插件导航目录) · [安装与部署](#快速下载与安装) · [全局特性](#全局能力与快捷键概览) · [性能实测](#性能与资源占用亮点) · [更新日志](CHANGELOG.md) · [路线图](ROADMAP.md)
-
-<br>
-
-<img src="docs/screenshots/hero.webp" width="860" alt="MyDouyin 引力场首页截图，展示极净瓷白浅色与纯黑黑洞深色双主题及左侧悬浮导航栏">
+[上游仓库](https://github.com/margbug01/MyDouyin) · [上游发布页](https://github.com/margbug01/MyDouyin/releases) · [端侧兼容矩阵](#端侧与平台兼容矩阵) · [模式目录](#内置模式与插件导航目录) · [更新日志](CHANGELOG.md) · [路线图](ROADMAP.md)
 
 </div>
 
-MyDouyin 基于 Go 与 [MyGo](https://github.com/egoist/mygo) 构建，在一个轻量原生窗口内集成 **抖音、红果短剧、TikTok、哔哩哔哩、YouTube、人人视频、TVBox 影视、番茄小说、四平台聚合直播、喜马拉雅** 十种模式与按需扩展的 **插件市场**。无需 Electron、安卓模拟器、FFmpeg 或 Node / Deno / yt-dlp，视频直走系统硬件解码管线，国内平台直连与海外代理自动隔离。
+> [!NOTE]
+> **关于 ONETV**
+>
+> ONETV 是 [margbug01/MyDouyin](https://github.com/margbug01/MyDouyin) 的修改版（fork），基于 [Apache License 2.0](LICENSE) 授权，计划围绕 **Android TV 端界面** 进行定制。当前代码与上游保持同步，尚无独立安装包发布；界面修改将在后续分支中逐步合入。原项目版权归 margbug01 所有，详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
+
+项目基于 Go 与 [MyGo](https://github.com/egoist/mygo) 构建，TV 端使用 Kotlin + Jetpack Compose for TV，共享同一套原生 Go 内核，在一个轻量原生界面内集成 **抖音、红果短剧、TikTok、哔哩哔哩、YouTube、人人视频、TVBox 影视、番茄小说、四平台聚合直播、喜马拉雅** 十种模式与按需扩展的 **插件市场**。无需 Electron、安卓模拟器、FFmpeg 或 Node / Deno / yt-dlp，视频直走系统硬件解码管线，国内平台直连与海外代理自动隔离。
 
 > [!IMPORTANT]
-> MyDouyin 是个人开源项目，与抖音、红果短剧、番茄小说、TikTok、字节跳动、哔哩哔哩、YouTube / Google、人人视频、虎牙直播、斗鱼直播及喜马拉雅没有任何官方关联。所有数据仅存于本地，零遥测收集；请仅使用个人账号并遵守对应平台条款。
+> 本项目为个人开源项目，与抖音、红果短剧、番茄小说、TikTok、字节跳动、哔哩哔哩、YouTube / Google、人人视频、虎牙直播、斗鱼直播及喜马拉雅没有任何官方关联。所有数据仅存于本地，零遥测收集；请仅使用个人账号并遵守对应平台条款。
 >
 > MyTV 模式不内置、不提供也不推荐任何片源；MyFanqie 模式仅直读免费章节，不绕过任何付费鉴权。自定义书源、订阅源与第三方插件均由用户自行配置，请自行确认其合法性。
 
