@@ -121,6 +121,7 @@ import dev.margbug.mydouyin.tv.ui.theme.TvDims
 import dev.margbug.mydouyin.tv.ui.theme.accentOf
 import dev.margbug.mydouyin.tv.ui.theme.onAccentInkOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -145,16 +146,29 @@ fun AppRoot(vm: AppViewModel, onExit: () -> Unit = vm::exitForSleep) {
                 LocalTouchLayout provides touchLayout,
                 LocalCompactTouch provides compactTouch,
             ) {
-                when (val core = vm.core) {
-                    CoreUi.Starting -> StatusMessage("正在启动 MyDouyin 内核…", Modifier.align(Alignment.Center))
-                    is CoreUi.Missing -> CoreProblem(
-                        "这个安装包没有带内核（libmydouyin_core.so）",
-                        "用 scripts/build-android-tv.sh 不带 --skip-core 重新打包后再装。\n${core.reason}",
-                        vm::startCore,
-                    )
-                    is CoreUi.Failed -> CoreProblem("内核启动失败", core.message, vm::startCore)
-                    is CoreUi.Crashed -> CoreProblem("内核上次启动时崩溃了", core.report, vm::startCore, log = true)
-                    CoreUi.Ready -> ReadyRoot(vm)
+                // The Lottie splash stays up for a moment even when the core starts fast, so the launch animation reads.
+                var splashMinimumElapsed by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    delay(1200)
+                    splashMinimumElapsed = true
+                }
+                val core = vm.core
+                // One call site for Starting and the "core fast but still on splash" case, so the Lottie
+                // loop keeps advancing instead of being torn down and restarted when the core flips to Ready.
+                if (core is CoreUi.Starting || (core is CoreUi.Ready && !splashMinimumElapsed)) {
+                    OneTvSplash(Modifier.fillMaxSize())
+                } else {
+                    when (core) {
+                        is CoreUi.Missing -> CoreProblem(
+                            "这个安装包没有带内核（libmydouyin_core.so）",
+                            "用 scripts/build-android-tv.sh 不带 --skip-core 重新打包后再装。\n${core.reason}",
+                            vm::startCore,
+                        )
+                        is CoreUi.Failed -> CoreProblem("内核启动失败", core.message, vm::startCore)
+                        is CoreUi.Crashed -> CoreProblem("内核上次启动时崩溃了", core.report, vm::startCore, log = true)
+                        CoreUi.Ready -> ReadyRoot(vm)
+                        CoreUi.Starting -> Unit // shown above
+                    }
                 }
                 val overDock = compactTouch && vm.remote is RemoteState.Browse && !(vm.immersiveBrowseChrome && vm.page == Page.FEED)
                 ToastHost(
@@ -226,12 +240,8 @@ private fun ReadyRoot(vm: AppViewModel) {
             withFrameNanos { }
             when (effect) {
                 Effect.FocusRail -> runCatching { railFocus.requestFocus() }
-                Effect.FocusContent -> {
-                    val keepSpecific = vm.restoreFocusKey != null && vm.restoreFocusKey != FOCUS_FIRST
-                    if (!keepSpecific && runCatching { contentFocus.requestFocus() }.getOrDefault(false) && vm.restoreFocusKey == FOCUS_FIRST) {
-                        vm.restoreFocusKey = null
-                    }
-                }
+                // Effect.FocusContent is a no-op on TV: the ONETV shell owns content focus for every mode
+                // (its first grid card consumes FOCUS_FIRST itself, otherwise the shell asks its content area).
                 else -> Unit
             }
         }
@@ -330,50 +340,8 @@ private fun BrowseLayout(vm: AppViewModel, railFocus: FocusRequester, contentFoc
         }
         return
     }
-    val contentLoadKey: Any? = when (vm.page) {
-        Page.FEED -> when (val tab = vm.currentChannel()) {
-            null -> vm.channels
-            else -> when (tab.kind) {
-                ChannelKind.SOURCES -> vm.sources
-                ChannelKind.DISK -> vm.disk?.entries ?: vm.sources
-                ChannelKind.LIVE -> if (vm.mode == Mode.TVBOX) vm.liveGroups else vm.feeds[vm.feedKey(vm.mode, tab.id)]?.load
-                else -> vm.feeds[vm.feedKey(vm.mode, tab.id)]?.load
-            }
-        }
-        Page.HISTORY -> vm.history
-        else -> vm.page
-    }
-    LaunchedEffect(vm.page, vm.mode, vm.channelId, contentLoadKey, vm.restoreFocusKey, blocked) {
-        if (!blocked && vm.restoreFocusKey == FOCUS_FIRST) {
-            withFrameNanos { }
-            if (runCatching { contentFocus.requestFocus() }.getOrDefault(false) && vm.restoreFocusKey == FOCUS_FIRST) {
-                vm.restoreFocusKey = null
-            }
-        }
-    }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .focusProperties {
-                // While a modal or the mode picker is up, D-pad focus cannot wander into the page beneath.
-                onEnter = { if (blocked) cancelFocusChange() }
-            }
-            .focusGroup(),
-    ) {
-        if (vm.page == Page.FEED && !vm.modeInfo().isVertical) HeroBackdrop(vm)
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(start = TvDims.overscanH + TvDims.railCollapsed + TvDims.gap, end = TvDims.overscanH, top = TvDims.overscanV)
-                .focusRequester(contentFocus)
-                .focusRestorer()
-                .onFocusChanged { if (it.hasFocus) vm.intent(UiIntent.FocusedContent) }
-                .focusGroup(),
-        ) {
-            ContentPane(vm)
-        }
-        Rail(vm, railFocus, contentFocus)
-    }
+    // Every mode runs on the shared ONETV shell: top bar + channel switcher sidebar, the mode's own panes below.
+    OneTvShell(vm, railFocus, contentFocus, blocked)
 }
 
 @Composable

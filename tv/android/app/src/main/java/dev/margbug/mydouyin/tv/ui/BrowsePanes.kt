@@ -131,10 +131,15 @@ fun ChannelPane(vm: AppViewModel, tab: ChannelTab) {
     }
 }
 
-/** Compact right-pane top bar offering direct single-platform search (#469). */
+/** Compact right-pane top bar: channel pills (红果短剧 推荐) and layout switches. The page title
+ * ("抖音 · 推荐") and the per-platform search pill were dropped in ONETV — the top bar already
+ * carries the tabs and the search button. */
 @Composable
 internal fun ModeSearchBar(vm: AppViewModel, info: ModeInfo, tab: ChannelTab, channelFocus: FocusRequester? = null) {
     val isTv = LocalIsTv.current
+    val layoutButton = vm.mode == Mode.HONGGUO || vm.mode == Mode.YOUTUBE
+    val comicSources = vm.supportsComicSources(vm.mode)
+    if (channelFocus == null && !layoutButton && !comicSources) return
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -162,18 +167,11 @@ internal fun ModeSearchBar(vm: AppViewModel, info: ModeInfo, tab: ChannelTab, ch
                 }
             }
         } else {
-            Text(
-                text = "${info.label} · ${tab.title}",
-                style = if (isTv) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-                color = TvColors.textDim,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 12.dp),
-            )
+            Box(Modifier.weight(1f))
         }
         if (vm.mode == Mode.HONGGUO) HongguoLayoutButton(vm, Modifier.padding(end = 8.dp))
         if (vm.mode == Mode.YOUTUBE) YouTubeLayoutButton(vm, Modifier.padding(end = 8.dp))
-        if (vm.supportsComicSources(vm.mode)) {
+        if (comicSources) {
             PillButton(
                 text = "漫源管理",
                 onClick = { vm.openComicSources() },
@@ -181,12 +179,6 @@ internal fun ModeSearchBar(vm: AppViewModel, info: ModeInfo, tab: ChannelTab, ch
                 onFocus = { if (it) vm.onNonCardContentFocused() },
             )
         }
-        PillButton(
-            text = modeSearchButtonLabel(info),
-            onClick = { vm.openModeSearch() },
-            leading = Glyph.Search,
-            onFocus = { if (it) vm.onNonCardContentFocused() },
-        )
     }
 }
 
@@ -219,7 +211,17 @@ private fun FeedPane(vm: AppViewModel, tab: ChannelTab) {
     // A grid reloading for a new filter keeps its filter rows in place, so the pill picked keeps focus (#1162).
     val page = load.valueOrNull ?: state.previous.takeIf { load is Load.Loading }
     val gridKind = tab.kind == ChannelKind.GRID || tab.kind == ChannelKind.SHORT_FEED || tab.kind == ChannelKind.LIVE
+    // ONETV: 喜马拉雅 / 懂片帝 / 微信读书 used to lay their home out as a hero banner plus one slim
+    // horizontal shelf after another. On TV their home is a full-screen poster grid like 红果短剧 instead.
+    val shelfGrid = LocalIsTv.current && when (vm.mode) {
+        Mode.XIMALAYA -> tab.id == "home"
+        Mode.WEREAD -> tab.id == "shelf"
+        Mode.DONGPIAN -> tab.id == "home"
+        else -> false
+    }
     when {
+        page != null && shelfGrid ->
+            ShelfGridFeed(vm, key, tab, page, state, filtersExpanded, loading = load !is Load.Ready) { filtersExpanded = !filtersExpanded }
         page != null && (gridKind || page.shelves.isEmpty()) ->
             GridFeed(vm, key, tab, page, state, filtersExpanded, loading = load !is Load.Ready) { filtersExpanded = !filtersExpanded }
         page != null ->
@@ -338,6 +340,98 @@ private fun ShelvesFeed(
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 itemsIndexed(shelves, key = { i, s -> "${s.id}:$i" }) { row, shelf -> ShelfRow(vm, key, channel, shelf, first = row == 0) }
+            }
+        }
+    }
+}
+
+/**
+ * ONETV: a shelf feed flattened into one full-screen poster grid (the 红果短剧 look).
+ * 喜马拉雅 / 懂片帝 / 微信读书 home pages arrive as many short shelves (4–12 cards each); shown as
+ * horizontal rows on TV that left most of the screen empty and only ever filled one row. Here every
+ * shelf's cards are laid out in the same 3:4 poster grid 红果短剧 uses, and shelves that report more
+ * pages load on when the grid nears its end.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShelfGridFeed(
+    vm: AppViewModel,
+    key: String,
+    tab: ChannelTab,
+    page: FeedPage,
+    state: FeedState,
+    filtersExpanded: Boolean,
+    loading: Boolean,
+    toggleFilters: () -> Unit,
+) {
+    val isTv = LocalIsTv.current
+    val seen = HashSet<String>()
+    val items = buildList {
+        page.shelves.forEach { s -> s.items.forEach { c -> if (seen.add("${c.source.id}:${c.id}")) add(c) } }
+        page.items.forEach { c -> if (seen.add("${c.source.id}:${c.id}")) add(c) }
+    }
+    Column(Modifier.fillMaxSize()) {
+        if (page.filters.isNotEmpty()) {
+            GridFilters(page.filters, state.filter, filtersExpanded, toggleFilters, onSelect = vm::setFilter)
+        }
+        if (loading) {
+            StatusMessage("加载中…")
+            return@Column
+        }
+        if (items.isEmpty()) {
+            StatusMessage("这里还没有内容")
+            return@Column
+        }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val inset = 6.dp
+            val columns = hongguoColumns(maxWidth - inset * 2, isTv, false)
+            val aspect = when {
+                vm.mode == Mode.WEREAD -> Aspect.PORTRAIT
+                else -> gridFeedAspect(vm.mode, vm.modeInfo().isVertical, tab, items)
+            }
+            val grid = rememberLazyGridState()
+            val moreShelves = page.shelves.filter { it.hasMore && it.cursor.isNotEmpty() }
+            if (page.hasMore || moreShelves.isNotEmpty()) {
+                LaunchedEffect(grid, key, page.nextCursor, items.size, columns) {
+                    snapshotFlow {
+                        val layout = grid.layoutInfo
+                        layout.totalItemsCount == items.size && nearGridEnd(layout.visibleItemsInfo.lastOrNull()?.index, items.size, columns)
+                    }.collect { nearEnd ->
+                        if (nearEnd) {
+                            if (page.hasMore) vm.loadMore(vm.mode, tab.id)
+                            moreShelves.forEach { vm.loadMoreShelf(vm.mode, tab.id, it.id) }
+                        }
+                    }
+                }
+            }
+            CompositionLocalProvider(LocalBringIntoViewSpec provides ColumnPivot) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    modifier = Modifier.fillMaxSize().focusRestorer(),
+                    state = grid,
+                    contentPadding = PaddingValues(
+                        top = 10.dp,
+                        bottom = if (isTv) 120.dp else 20.dp,
+                        start = inset,
+                        end = inset,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(items, key = { i, c -> "${c.source.id}:${c.id}:$i" }) { i, card ->
+                        val focusKey = "$key/grid/${card.id}/$i"
+                        MediaCardView(
+                            card = card,
+                            aspect = aspect,
+                            width = null,
+                            onClick = { vm.openCard(card, items, key) },
+                            onLongClick = { vm.openCardMenu(card, focusKey, items, key) },
+                            onFocused = { vm.onCardFocused(card, focusKey, items, key) },
+                            restoreFocus = vm.restoreFocusKey == focusKey || (i == 0 && vm.restoreFocusKey == FOCUS_FIRST),
+                            onRestored = { vm.restoreFocusKey = null },
+                        )
+                    }
+                }
             }
         }
     }
@@ -521,7 +615,9 @@ private fun GridFeed(
     val items = page.items.ifEmpty { page.shelves.flatMap { it.items } }
     val isTv = LocalIsTv.current
     val mode = vm.mode
-    val aspect = gridFeedAspect(mode, vm.modeInfo().isVertical, tab, items)
+    // ONETV: Douyin is a short-video platform — on TV its cards are the 9:16 portrait modules, never
+    // the landscape 16:9 frames the core labels some mixed feeds with.
+    val aspect = if (isTv && mode == Mode.DOUYIN) Aspect.VERTICAL else gridFeedAspect(mode, vm.modeInfo().isVertical, tab, items)
     val hongguo = mode == Mode.HONGGUO
     val shortLandscape = hongguo && !isTv && !LocalCompactTouch.current && LocalConfiguration.current.screenHeightDp < 480
     val compact = LocalCompactTouch.current
@@ -584,7 +680,10 @@ private fun GridFeed(
             val dense = !isTv && aspect == Aspect.VERTICAL && columns >= 3 && maxWidth < CompactTouchWidth
             val spacing = if (hongguo) 12.dp else if (dense) 8.dp else 16.dp
             val grid = rememberLazyGridState()
-            if (!isTv && page.hasMore) {
+            // Infinite scroll on every input: as the grid scrolls near its end the next page is fetched
+            // even when no card ever takes D-pad focus (touch / mouse) — Douyin 推荐 and 红果短剧 刷剧
+            // used to stop after the first page there.
+            if (page.hasMore) {
                 LaunchedEffect(grid, key, page.nextCursor, columns, items.size) {
                     snapshotFlow {
                         val layout = grid.layoutInfo

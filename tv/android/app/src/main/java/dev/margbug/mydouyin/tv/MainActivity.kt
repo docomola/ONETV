@@ -45,7 +45,6 @@ import dev.margbug.mydouyin.tv.remote.UiIntent
 import dev.margbug.mydouyin.tv.ui.ApkInstall
 import dev.margbug.mydouyin.tv.ui.AppRoot
 import dev.margbug.mydouyin.tv.ui.AppViewModel
-import dev.margbug.mydouyin.tv.ui.InterfaceMode
 import dev.margbug.mydouyin.tv.ui.LocalFillsScreen
 import dev.margbug.mydouyin.tv.ui.LocalInMultiWindow
 import dev.margbug.mydouyin.tv.ui.LocalIsTv
@@ -57,10 +56,10 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
-    private val touchscreen by lazy { hasTouchscreen() }
-    /** What the device and its last input say; [isTv] is what shows once 界面模式 has its say (#898). */
+    /** ONETV ships TV-only: no touch/phone interface and no 界面模式, every device runs the TV layout. */
+    private val isTv: Boolean get() = true
+    /** What the device and its last input say; kept for the key promotion helpers, unused by the TV-only build. */
     private var detectedTv by mutableStateOf(false)
-    private val isTv: Boolean get() = vm.interfaceMode.isTv(detectedTv)
     private var orientation by mutableIntStateOf(Configuration.ORIENTATION_UNDEFINED)
     private var inMultiWindow by mutableStateOf(false)
 
@@ -247,14 +246,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        // A forced 界面模式 keeps its interface whatever the input.
-        if (isTv && vm.interfaceMode == InterfaceMode.AUTO &&
-            shouldRestoreTouchMode(touchscreen, ev.actionMasked, ev.source, ev.getToolType(0))
-        ) {
-            detectedTv = false
-            enterTouchWindow()
-            requestedOrientation = vm.touchOrientation.baseActivityOrientation()
-        }
+        // TV-only build: touching the screen never flips the app into the touch window.
         return super.dispatchTouchEvent(ev)
     }
 

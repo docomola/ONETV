@@ -109,6 +109,7 @@ import dev.margbug.mydouyin.tv.core.isUserCard
 import dev.margbug.mydouyin.tv.core.pickId
 import dev.margbug.mydouyin.tv.player.DANMAKU_LINES
 import dev.margbug.mydouyin.tv.player.danmakuLinesLabel
+import dev.margbug.mydouyin.tv.remote.UiIntent
 import dev.margbug.mydouyin.tv.ui.phone.PhoneCompanionScreen
 import dev.margbug.mydouyin.tv.ui.phone.PhoneLibraryScreen
 import dev.margbug.mydouyin.tv.ui.phone.PhoneSearchScreen
@@ -1045,49 +1046,14 @@ fun SettingsPane(vm: AppViewModel) {
     val isTv = LocalIsTv.current
     val category = vm.settingsCategory
     var picksExpanded by rememberSaveable { mutableStateOf(false) }
-    val tabRequesters = remember { SettingsCategory.entries.associateWith { FocusRequester() } }
-    val selectedTabFocus = tabRequesters.getValue(category)
     fun set(t: (TvSettings) -> TvSettings) = vm.updateSettings(t)
 
-    if (isTv) LaunchedEffect(vm.pendingSettingsCategoryFocus) {
-        val target = vm.pendingSettingsCategoryFocus ?: return@LaunchedEffect
-        repeat(3) {
-            withFrameNanos { }
-            if (runCatching { tabRequesters.getValue(target).requestFocus() }.getOrDefault(false)) {
-                vm.pendingSettingsCategoryFocus = null
-                return@LaunchedEffect
-            }
-        }
-        vm.pendingSettingsCategoryFocus = null
-    }
-
+    // No 设置 headline or category pills here any more: the categories live in the top bar's tab row
+    // (OneTvTopBar swaps the channel tabs for SettingsCategory tabs while this page is open).
     Column(
         Modifier.fillMaxSize().padding(top = 8.dp, end = if (isTv) 120.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("设置", style = MaterialTheme.typography.headlineSmall, color = TvColors.text)
-        LazyRow(
-            modifier = Modifier.fillMaxWidth().focusRestorer(selectedTabFocus),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 6.dp),
-        ) {
-            items(SettingsCategory.entries, key = { it.name }) { tab ->
-                PillButton(
-                    text = tab.title,
-                    onClick = { vm.settingsCategory = tab },
-                    modifier = if (isTv) Modifier.focusRequester(tabRequesters.getValue(tab)) else Modifier,
-                    selected = category == tab,
-                    onFocus = if (isTv) {
-                        { focused ->
-                            if (focused) {
-                                vm.onNonCardContentFocused()
-                                vm.settingsCategory = tab
-                            }
-                        }
-                    } else null,
-                )
-            }
-        }
         key(category) {
             CompositionLocalProvider(LocalBringIntoViewSpec provides PivotSpec(0.4f)) {
                 LazyColumn(
@@ -1160,7 +1126,7 @@ private fun LazyListScope.generalSettingsItems(
             vm.cycleThemeMode()
         }
     }
-    item { SettingRow("界面模式", vm.interfaceMode.label) { vm.cycleInterfaceMode() } }
+    // ONETV is TV-only: no 界面模式 row any more (自动适配 / 触屏模式 removed).
     item {
         if (isTv) {
             SettingRow("播放时间显示", vm.tvPlayerClockMode.label) { vm.cycleTvPlayerClockMode() }
@@ -1181,6 +1147,29 @@ private fun LazyListScope.generalSettingsItems(
     }
     item {
         SettingRow("无痕模式（停止并隐藏观看记录）", onOff(s.incognito)) { set { it.copy(incognito = !it.incognito) } }
+    }
+    // 二维码 (手机扫码助手) and 桌面伴侣 used to live on the left rail; ONETV moved them into 设置.
+    item { SettingsHeader("远程与互联") }
+    item {
+        SettingRow("手机扫码助手", "手机扫码 / 输入文字 · 登录与填表") { vm.openPhoneRemote() }
+    }
+    item {
+        SettingRow(
+            label = "桌面伴侣",
+            value = when {
+                vm.companion.online -> "在线 · ${vm.companion.peerName}"
+                vm.companion.paired -> "已配对 · 离线"
+                else -> "未配对"
+            },
+            valueColor = when {
+                vm.companion.online -> TvColors.ok
+                vm.companion.paired -> Color(0xFFFFB020)
+                else -> TvColors.textDim
+            },
+        ) {
+            vm.showPage(Page.COMPANION)
+            vm.intent(UiIntent.EnterContent)
+        }
     }
     item { SettingsHeader("版本与更新") }
     item { SettingRow("当前版本", appVersionLine(LocalContext.current)) { vm.checkUpdate() } }

@@ -149,6 +149,8 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-network-okhttp:$coil")
     implementation("io.coil-kt.coil3:coil-gif:$coil")
     implementation("com.google.zxing:core:3.5.4")
+    // ONETV splash screen animation (res/raw/onetv_splash.json).
+    implementation("com.airbnb.android:lottie-compose:6.7.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
