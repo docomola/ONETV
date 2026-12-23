@@ -28,7 +28,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.margbug.mydouyin.tv"
+        applicationId = "dev.onetv.tv"
         minSdk = if (api22) 22 else 23
         if (api22) applicationIdSuffix = ".legacy"
         targetSdk = 35
