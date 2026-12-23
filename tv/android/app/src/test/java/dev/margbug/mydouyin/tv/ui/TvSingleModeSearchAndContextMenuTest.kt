@@ -568,7 +568,7 @@ class TvSingleModeSearchAndContextMenuTest {
             actions = PlayActions(canLike = true, liked = true, canCollect = true, canFollow = true),
         )
         composeRule.runMain {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(shortSession, PlayRequest(Mode.DOUYIN, "dy-play-1"), startAtSec = 0)
             vm.onKey(KeyInput(RemoteKey.MENU, KeyPhase.DOWN))
         }

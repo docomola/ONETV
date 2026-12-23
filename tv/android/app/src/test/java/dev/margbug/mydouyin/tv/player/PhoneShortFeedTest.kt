@@ -208,7 +208,7 @@ class PhoneShortFeedTest {
         val player = FakePlayer(playWhenReady = true)
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         compose.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             attach(vm.playback, player.proxy)
             vm.playback.applyOpenedState(session("dy-1"), PlayRequest(Mode.DOUYIN, "dy-1"))
             vm.playback.onFirstFrameRendered()
@@ -271,7 +271,7 @@ class PhoneShortFeedTest {
         val player = FakePlayer(playWhenReady = true)
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         compose.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             attach(vm.playback, player.proxy)
             vm.playback.applyOpenedState(session("dy-1").copy(actions = PlayActions()), PlayRequest(Mode.DOUYIN, "dy-1"))
             vm.playback.onFirstFrameRendered()
@@ -312,7 +312,7 @@ class PhoneShortFeedTest {
         val actions = PlayActions(canLike = true, liked = liked, likeCount = if (liked) 8 else 7)
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         compose.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             attach(vm.playback, player.proxy)
             vm.playback.applyOpenedState(session("dy-1").copy(actions = actions), PlayRequest(Mode.DOUYIN, "dy-1"))
             vm.playback.onFirstFrameRendered()
@@ -418,7 +418,7 @@ class PhoneShortFeedTest {
         val player = FakePlayer(playWhenReady = true)
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         compose.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             attach(vm.playback, player.proxy)
             vm.playback.applyOpenedState(session("dy-1").copy(authorId = "sec-author"), PlayRequest(Mode.DOUYIN, "dy-1"))
             vm.playback.onFirstFrameRendered()

@@ -1517,6 +1517,9 @@ private fun TvShortFeed(vm: AppViewModel, state: RemoteState.ShortFeed) {
     val docked = state.phase == ShortPhase.ACTION_DOCK
     val drawer = state.phase == ShortPhase.SIDE_DRAWER && session != null
     val options = state.phase == ShortPhase.OPTIONS && session != null
+    // Douyin's PC-style TV player: bottom control bar + right action rail instead of the right info panel.
+    val douyinUi = state.douyinUi
+    val seek = state.seek
     val overlayBlocking = vm.remote is RemoteState.Modal || vm.sleepTimer.state.isExpired
     Box(
         Modifier.fillMaxSize().background(Color.Black)
@@ -1567,7 +1570,8 @@ private fun TvShortFeed(vm: AppViewModel, state: RemoteState.ShortFeed) {
             val progress = if (canShowProgress) rememberPlaybackProgress(pb, session.sessionId, seekRevision) else PlaybackProgress(0L, 0L)
             val durationMs = progress.durationMs
             val hasProgress = canShowProgress && durationMs > 0L
-            val displayPositionMs = pointerSeekMs ?: progress.positionMs
+            val previewMs = seek?.let { (progress.positionMs + it.offsetSec * 1000L).coerceIn(0L, durationMs.coerceAtLeast(0L)) }
+            val displayPositionMs = pointerSeekMs ?: previewMs ?: progress.positionMs
             fun seekToPosition(targetMs: Long) {
                 pb.seekTo(targetMs)
                 seekRevision++
@@ -1582,7 +1586,8 @@ private fun TvShortFeed(vm: AppViewModel, state: RemoteState.ShortFeed) {
                 modifier = Modifier.align(layout.alignment).size(layout.stageSize).clipToBounds(),
                 // requiredSize centers an oversized video inside the clipped stage without moving the controls.
                 tvSurfaceModifier = Modifier.requiredSize(layout.surfaceSize),
-                tvProgress = if (hasProgress && !cleanScreen && !vm.tvShortProgressHidden) {
+                tvSubtitleInset = if (douyinUi) DOUYIN_SUBTITLE_INSET else 56.dp,
+                tvProgress = if (!douyinUi && hasProgress && !cleanScreen && !vm.tvShortProgressHidden) {
                     TvStageProgress(
                         positionMs = displayPositionMs,
                         durationMs = durationMs,
@@ -1596,13 +1601,15 @@ private fun TvShortFeed(vm: AppViewModel, state: RemoteState.ShortFeed) {
             // Over the whole screen, not the narrow stage of a 9:16 video (#1017).
             DanmakuLayer(pb, vm.settings, session?.isLive == true, Modifier.align(Alignment.TopCenter).padding(top = TvDims.overscanV))
 
-            FadingPanel(infoShown, Modifier.align(Alignment.CenterEnd).fillMaxHeight()) {
-                ShortRightPanelBox(layout, scrim = layout.rightPanelOverlapsStage) {
-                    InfoPanel(vm, session, buttons, positionMs = displayPositionMs, durationMs = if (hasProgress) durationMs else 0L)
+            if (!douyinUi) {
+                FadingPanel(infoShown, Modifier.align(Alignment.CenterEnd).fillMaxHeight()) {
+                    ShortRightPanelBox(layout, scrim = layout.rightPanelOverlapsStage) {
+                        InfoPanel(vm, session, buttons, positionMs = displayPositionMs, durationMs = if (hasProgress) durationMs else 0L)
+                    }
                 }
             }
 
-            if (docked) {
+            if (docked && !douyinUi) {
                 Box(
                     Modifier.align(Alignment.CenterStart).fillMaxHeight()
                         .background(Brush.horizontalGradient(listOf(Color(0xE6000000), Color(0xA6000000), Color.Transparent)))
@@ -1620,8 +1627,49 @@ private fun TvShortFeed(vm: AppViewModel, state: RemoteState.ShortFeed) {
                 }
             }
 
+            if (douyinUi && session != null) {
+                val playerShown = !drawer && !options && !cleanScreen
+                // The PC-style right rail: author avatar (+ follow), like, comment, collect, playback settings.
+                AnimatedVisibility(playerShown, Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
+                    DouyinActionRail(vm, session, layout.edgeH)
+                }
+                // Bottom control bar: author and title, play state, time and the seek bar.
+                AnimatedVisibility(playerShown, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+                    DouyinBottomBar(
+                        vm = vm,
+                        s = session,
+                        card = card,
+                        edgeH = layout.edgeH,
+                        edgeV = layout.edgeV,
+                        positionMs = displayPositionMs,
+                        durationMs = if (hasProgress) durationMs else 0L,
+                        hasProgress = hasProgress,
+                        seekOffsetSec = seek?.offsetSec,
+                        progress = if (hasProgress && !vm.tvShortProgressHidden) {
+                            TvStageProgress(
+                                positionMs = displayPositionMs,
+                                durationMs = durationMs,
+                                expanded = true,
+                                dragging = pointerSeekMs != null,
+                                onPointerSeek = { pointerSeekMs = it },
+                                onSeek = ::seekToPosition,
+                            )
+                        } else null,
+                    )
+                }
+                // The play badge over the picture while paused, as on the PC player.
+                AnimatedVisibility(
+                    visible = !pb.isPlaying && pb.renderedFirstFrame && !pb.switching && pb.error == null &&
+                        !overlayBlocking && !drawer && !options,
+                    modifier = Modifier.align(Alignment.Center),
+                    enter = fadeIn(), exit = fadeOut(),
+                ) {
+                    DouyinPauseBadge()
+                }
+            }
+
             val showClock = shouldShowTvPlayerClock(
-                vm.tvPlayerClockMode, chromeVisible = chrome || docked,
+                vm.tvPlayerClockMode, chromeVisible = if (douyinUi) true else chrome || docked,
                 cleanScreen = cleanScreen, rightDrawerOpen = drawer || options,
             )
             TvPlayerClockBadge(showClock, Modifier.align(Alignment.TopEnd).padding(top = TvDims.overscanV, end = TvDims.overscanH))
@@ -1631,7 +1679,19 @@ private fun TvShortFeed(vm: AppViewModel, state: RemoteState.ShortFeed) {
                 }
                 options -> ShortRightPanelBox(layout, scrim = true, modifier = Modifier.align(Alignment.CenterEnd)) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                        PlaybackOptionsPanel(vm, session, Modifier.fillMaxWidth())
+                        PlaybackOptionsPanel(
+                            vm, session, Modifier.fillMaxWidth(),
+                            // Douyin has no action dock any more: its actions live under 更多 in the settings panel.
+                            extraButtons = if (douyinUi) buttons.filter { it.action != DockAction.PlaybackOptions } else emptyList(),
+                            onExtra = { button ->
+                                vm.pressDock(button.action) { cleanScreen = !cleanScreen }
+                                when (button.action) {
+                                    is DockAction.Interact, DockAction.ToggleDanmaku, DockAction.RelatedWorks,
+                                    DockAction.SleepTimer, DockAction.OpenCreator, DockAction.OpenDetail -> Unit
+                                    else -> vm.intent(UiIntent.PickedFromList)
+                                }
+                            },
+                        )
                     }
                 }
             }
@@ -1723,6 +1783,8 @@ private fun ShortVideoStage(
     touchLayout: TouchStageLayout? = null,
     tvSurfaceModifier: Modifier = Modifier.fillMaxSize(),
     tvProgress: TvStageProgress? = null,
+    /** Room left under the subtitles on TV; the Douyin bottom control bar takes more than the default. */
+    tvSubtitleInset: Dp = 56.dp,
 ) {
     val isTv = LocalIsTv.current
     val pb = vm.playback
@@ -1754,7 +1816,7 @@ private fun ShortVideoStage(
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
             )
         }
-        val subtitleInset = if (isTv) 56.dp else if (raisedSubtitles) 172.dp else 24.dp
+        val subtitleInset = if (isTv) tvSubtitleInset else if (raisedSubtitles) 172.dp else 24.dp
         SubtitleLayer(
             pb, vm.settings,
             Modifier.align(Alignment.BottomCenter)
@@ -2688,7 +2750,14 @@ private fun AppViewModel.pressDock(action: DockAction, toggleClean: () -> Unit) 
 
 /** The vertical feed's quality, speed, and video scale picker: a pick applies at once and closes it. */
 @Composable
-private fun PlaybackOptionsPanel(vm: AppViewModel, s: PlaySession, modifier: Modifier) {
+private fun PlaybackOptionsPanel(
+    vm: AppViewModel,
+    s: PlaySession,
+    modifier: Modifier,
+    /** Douyin's player has no action dock: the old dock actions sit under 更多 in this panel. */
+    extraButtons: List<DockButton> = emptyList(),
+    onExtra: ((DockButton) -> Unit)? = null,
+) {
     val isTv = LocalIsTv.current
     val pb = vm.playback
     val first = remember { FocusRequester() }
@@ -2749,6 +2818,14 @@ private fun PlaybackOptionsPanel(vm: AppViewModel, s: PlaySession, modifier: Mod
                     focusFirst(s.qualities.isEmpty() && s.audioQualities.isEmpty() && s.isLive && selected),
                     selected = selected,
                 )
+            }
+        }
+        if (extraButtons.isNotEmpty() && onExtra != null) {
+            Text("更多", style = MaterialTheme.typography.titleMedium, color = TvColors.text)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                extraButtons.forEach { button ->
+                    PillButton(button.text, { onExtra(button) }, leading = button.icon, selected = button.selected)
+                }
             }
         }
     }
@@ -2833,6 +2910,238 @@ private fun ActionDock(
         repeat(3) {
             withFrameNanos { }
             if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Douyin TV player (PC-style layout)
+
+/** The Douyin bottom control bar is taller than the old stage bar; subtitles sit above it. */
+internal val DOUYIN_SUBTITLE_INSET = 136.dp
+private val DOUYIN_RAIL_WIDTH = 64.dp
+
+internal fun formatInteractionCount(count: Long): String = when {
+    count <= 0L -> ""
+    count >= 100_000_000L -> String.format(Locale.ROOT, "%.1f亿", count / 100_000_000f)
+    count >= 10_000L -> String.format(Locale.ROOT, "%.1f万", count / 10_000f)
+    else -> count.toString()
+}
+
+/** The PC player's right-hand column: author avatar (+ follow), like, comment, collect and playback settings. */
+@Composable
+private fun DouyinActionRail(vm: AppViewModel, s: PlaySession, edgeH: Dp) {
+    val card = vm.playbackQueue?.current
+    val accent = LocalAccent.current
+    val actions = s.actions
+    val avatarUrl = authorAvatarForPlayer(vm, s, card)
+    val canCreator = canOpenCreatorPage(s, card)
+    Column(
+        Modifier.padding(end = edgeH).width(DOUYIN_RAIL_WIDTH),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Box(Modifier.padding(bottom = 6.dp), contentAlignment = Alignment.BottomCenter) {
+            Box(
+                Modifier.size(46.dp).clip(CircleShape).background(Color(0x59000000))
+                    .border(1.5.dp, Color(0xB3FFFFFF), CircleShape)
+                    .then(if (canCreator) Modifier.clickable { vm.openCurrentPlayerCreator() } else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (avatarUrl.isNotEmpty()) {
+                    Cover(avatarUrl, Modifier.fillMaxSize().clip(CircleShape))
+                } else {
+                    GlyphIcon(Glyph.User, Color.White, size = 22.dp)
+                }
+            }
+            if (actions.canFollow) {
+                Box(
+                    Modifier.offset(y = 7.dp).size(20.dp).clip(CircleShape)
+                        .background(if (actions.followed) Color(0xFF3A3F4B) else accent)
+                        .clickable { vm.interact(InteractAction.FOLLOW) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    GlyphIcon(if (actions.followed) Glyph.Check else Glyph.Plus, Color.White, size = 13.dp)
+                }
+            }
+        }
+        DouyinRailAction(
+            glyph = if (actions.liked) Glyph.Heart else Glyph.HeartOutline,
+            tint = if (actions.liked) accent else Color.White,
+            label = formatInteractionCount(actions.likeCount).ifEmpty { "赞" },
+        ) { vm.interact(InteractAction.LIKE) }
+        DouyinRailAction(
+            glyph = Glyph.Comment,
+            tint = Color.White,
+            label = formatInteractionCount(actions.commentCount).ifEmpty { "评论" },
+        ) { vm.openShortDrawer(ShortDrawerTab.COMMENTS) }
+        DouyinRailAction(
+            glyph = if (actions.collected) Glyph.Star else Glyph.StarOutline,
+            tint = if (actions.collected) accent else Color.White,
+            label = formatInteractionCount(actions.favoriteCount).ifEmpty { "收藏" },
+        ) { vm.collectFromPlayer() }
+        DouyinRailAction(
+            glyph = Glyph.Sliders,
+            tint = Color.White,
+            label = "播放设置",
+        ) { vm.intent(UiIntent.OpenPlaybackOptions) }
+    }
+}
+
+@Composable
+private fun DouyinRailAction(glyph: Glyph, tint: Color, label: String, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
+        Box(
+            Modifier.size(46.dp).clip(CircleShape).background(Color(0x66000000)),
+            contentAlignment = Alignment.Center,
+        ) {
+            GlyphIcon(glyph, tint, size = 24.dp)
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color(0xF2FFFFFF),
+            maxLines = 1,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/** The pause badge the PC player puts over the picture. */
+@Composable
+private fun DouyinPauseBadge() {
+    Box(
+        Modifier.size(96.dp).clip(CircleShape).background(Color(0x73000000)),
+        contentAlignment = Alignment.Center,
+    ) {
+        GlyphIcon(Glyph.Play, Color.White, size = 52.dp)
+    }
+}
+
+/** The title and author moved down from the right panel: a full-width control bar with play state, time and seek bar. */
+@Composable
+private fun DouyinBottomBar(
+    vm: AppViewModel,
+    s: PlaySession,
+    card: MediaCard?,
+    edgeH: Dp,
+    edgeV: Dp,
+    positionMs: Long,
+    durationMs: Long,
+    hasProgress: Boolean,
+    seekOffsetSec: Int?,
+    progress: TvStageProgress?,
+) {
+    val accent = LocalAccent.current
+    val playing = vm.playback.isPlaying
+    val author = s.author.ifEmpty { card?.author.orEmpty() }
+    val title = s.title.ifEmpty { card?.title.orEmpty() }
+    val avatarUrl = authorAvatarForPlayer(vm, s, card)
+    val canCreator = canOpenCreatorPage(s, card)
+    Box(
+        Modifier.fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.45f to Color(0x99000000),
+                    1f to Color(0xE6000000),
+                ),
+            )
+            .padding(start = edgeH, end = edgeH, top = 36.dp, bottom = edgeV),
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (author.isNotEmpty()) {
+                    Row(
+                        Modifier.clip(CircleShape).background(Color(0x59000000))
+                            .then(if (canCreator) Modifier.clickable { vm.openCurrentPlayerCreator() } else Modifier)
+                            .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier.size(28.dp).clip(CircleShape).background(Color(0x33FFFFFF)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (avatarUrl.isNotEmpty()) {
+                                Cover(avatarUrl, Modifier.fillMaxSize().clip(CircleShape))
+                            } else {
+                                GlyphIcon(Glyph.User, Color.White, size = 16.dp)
+                            }
+                        }
+                        Text(
+                            "@$author",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (s.episodes.size > 1) {
+                    Text(
+                        "第 ${s.currentEpisodeIndex + 1}/${s.episodes.size} 集",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accent,
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (hasProgress) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    GlyphIcon(if (playing) Glyph.Pause else Glyph.Play, Color.White, size = 20.dp)
+                    Text(
+                        formatTime(positionMs / 1000),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        maxLines = 1,
+                        modifier = Modifier.widthIn(min = 44.dp),
+                    )
+                    if (progress != null) {
+                        TvShortProgressBar(progress, Modifier.weight(1f))
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    Text(
+                        formatTime(durationMs / 1000),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        maxLines = 1,
+                    )
+                    if (seekOffsetSec != null && seekOffsetSec != 0) {
+                        Text(
+                            if (seekOffsetSec > 0) "快进 +${seekOffsetSec} 秒" else "快退 ${seekOffsetSec} 秒",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = accent,
+                            maxLines = 1,
+                        )
+                    }
+                    if (vm.playback.speed != 1f) {
+                        Text(speedText(vm.playback.speed), style = MaterialTheme.typography.labelLarge, color = accent, maxLines = 1)
+                    }
+                    if (!playing) {
+                        Text("已暂停", style = MaterialTheme.typography.labelLarge, color = TvColors.textDim, maxLines = 1)
+                    }
+                    if (vm.sleepTimer.state.isActive) {
+                        Text(sleepTimerButtonLabel(vm.sleepTimer.state), style = MaterialTheme.typography.labelLarge, color = accent, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }

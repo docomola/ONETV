@@ -91,7 +91,7 @@ class PlayerClockAndOrientationTest {
     }
 
     private fun play(source: Mode, id: String) {
-        if (source == Mode.DOUYIN) vm.intent(UiIntent.PlayShort) else vm.intent(UiIntent.PlayLong(live = false))
+        if (source == Mode.DOUYIN) vm.intent(UiIntent.PlayShort()) else vm.intent(UiIntent.PlayLong(live = false))
         val session = PlaySession(id, source, id, streamUrl = "", title = "长标题".repeat(50))
         vm.playback.applyOpenedState(session, PlayRequest(source, id))
         vm.playback.onVideoSize(if (source == Mode.DOUYIN) VideoSize(720, 1280) else VideoSize(1280, 720))
@@ -150,7 +150,7 @@ class PlayerClockAndOrientationTest {
             )
             vm.playback.applyOpenedState(session, PlayRequest(Mode.HONGGUO, id, episodeIndex = index))
         }
-        vm.intent(UiIntent.PlayShort)
+        vm.intent(UiIntent.PlayShort())
         open("a", 0)
         renderPlayer(tv = false)
         checkOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
@@ -165,7 +165,7 @@ class PlayerClockAndOrientationTest {
         compose.runMain { vm.intent(UiIntent.ClosePlayer) }
         checkOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
         compose.runMain {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             open("b", 1)
         }
         checkOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)

@@ -128,7 +128,7 @@ class TouchImmersiveSystemBarsTest {
             val entered: RemoteState = when (openActionFor(card)) {
                 OpenAction.LONG_PLAYER -> RemoteMachine.onIntent(RemoteState.BrowseContent, UiIntent.PlayLong(live = false)).state
                 OpenAction.LIVE_PLAYER -> RemoteMachine.onIntent(RemoteState.BrowseContent, UiIntent.PlayLong(live = true)).state
-                OpenAction.SHORT_FEED -> RemoteMachine.onIntent(RemoteState.BrowseContent, UiIntent.PlayShort).state
+                OpenAction.SHORT_FEED -> RemoteMachine.onIntent(RemoteState.BrowseContent, UiIntent.PlayShort()).state
                 OpenAction.DETAIL -> {
                     val detail = RemoteMachine.onIntent(RemoteState.BrowseContent, UiIntent.OpenDetail).state
                     assertFalse(

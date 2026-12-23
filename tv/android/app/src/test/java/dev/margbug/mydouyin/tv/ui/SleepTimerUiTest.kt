@@ -290,7 +290,7 @@ class SleepTimerUiTest {
             }
         }
         composeRule.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(session, PlayRequest(Mode.HONGGUO, "7701"), startAtSec = 0, origin = card)
         }
         composeRule.waitForIdle()
@@ -415,7 +415,7 @@ class SleepTimerUiTest {
 
         // 2. TV ShortFeed ActionDock entry point.
         composeRule.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(hgSession, PlayRequest(Mode.HONGGUO, "7701"), startAtSec = 0)
             vm.onKey(KeyInput(RemoteKey.LEFT))
         }

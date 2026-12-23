@@ -93,7 +93,7 @@ class MultiWindowOrientation969Test {
             assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT, requested())
             setMultiWindow(true)
             compose.runOnIdle {
-                vm.intent(UiIntent.PlayShort)
+                vm.intent(UiIntent.PlayShort())
                 val hg = hongguo()
                 vm.playback.applyOpenedState(hg, PlayRequest(Mode.HONGGUO, hg.id), origin = MediaCard(Mode.HONGGUO, hg.id, isVertical = true))
             }

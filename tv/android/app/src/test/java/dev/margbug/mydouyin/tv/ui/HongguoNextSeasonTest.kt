@@ -266,7 +266,7 @@ class HongguoNextSeasonTest {
 
         vm.openDetail(season1Card)
         waitUntil { vm.detail?.card?.id == "1001" }
-        vm.intent(UiIntent.PlayShort)
+        vm.intent(UiIntent.PlayShort())
         AppViewModel::class.java.declaredMethods.first { it.name == "setPlaybackQueue" }.apply {
             isAccessible = true
             invoke(vm, PlaybackQueue(listOf(season1Card), 0, "hongguo/recommend"))
@@ -307,7 +307,7 @@ class HongguoNextSeasonTest {
         val vm = createReadyVm()
         val endOfFinalSeason = season2Session.copy(currentEpisodeIndex = 1, nextCard = null)
 
-        vm.intent(UiIntent.PlayShort)
+        vm.intent(UiIntent.PlayShort())
         vm.playback.applyOpenedState(
             endOfFinalSeason,
             PlayRequest(Mode.HONGGUO, "1002", episodeIndex = 1),
@@ -340,7 +340,7 @@ class HongguoNextSeasonTest {
             nextCard = season2Card,
         )
 
-        vm.intent(UiIntent.PlayShort)
+        vm.intent(UiIntent.PlayShort())
         vm.playback.applyOpenedState(
             endOfSeason1,
             PlayRequest(Mode.HONGGUO, "1001", episodeIndex = 1),

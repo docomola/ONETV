@@ -163,7 +163,7 @@ class TouchImmersiveSystemBarsRobolectricTest {
         assertFalse("rotating live playback to portrait restores system bars", isSystemBarsHidden())
 
         // Short feed in landscape also hides bars and restores on close.
-        composeRule.runOnIdle { vm.intent(UiIntent.PlayShort) }
+        composeRule.runOnIdle { vm.intent(UiIntent.PlayShort()) }
         rotateTo(Configuration.ORIENTATION_LANDSCAPE)
         assertTrue("landscape short feed hides system bars", isSystemBarsHidden())
 
@@ -194,7 +194,7 @@ class TouchImmersiveSystemBarsRobolectricTest {
         composeRule.runOnIdle { vm.chooseTouchOrientation(TouchScreenOrientation.PORTRAIT) }
         composeRule.runOnIdle {
             assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT, activity.requestedOrientation)
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
             activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_LEFT))
         }
@@ -222,7 +222,7 @@ class TouchImmersiveSystemBarsRobolectricTest {
         try {
             composeRule.runOnIdle {
                 vm.chooseTouchOrientation(TouchScreenOrientation.PORTRAIT)
-                vm.intent(UiIntent.PlayShort)
+                vm.intent(UiIntent.PlayShort())
             }
             composeRule.runOnIdle {
                 assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, activity.requestedOrientation)

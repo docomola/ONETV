@@ -57,7 +57,7 @@ class TvPortraitDanmakuWidth1017Test {
             danmaku = DanmakuInfo(supported = true, mode = DanmakuMode.VOD),
         )
         compose.runMain {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(portrait, PlayRequest(portrait.source, portrait.id))
             vm.playback.onVideoSize(VideoSize(1080, 1920))
             vm.playback.onFirstFrameRendered()

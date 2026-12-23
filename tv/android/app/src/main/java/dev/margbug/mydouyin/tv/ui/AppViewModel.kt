@@ -1898,6 +1898,7 @@ class AppViewModel internal constructor(
             is Effect.SeekBy -> playback.seekBy(effect.seconds)
             is Effect.Boost -> playback.boost(effect.on)
             is Effect.FeedStep -> shortStep(effect.delta)
+            Effect.OpenShortComments -> selectShortDrawerTab(ShortDrawerTab.COMMENTS)
             is Effect.VideoStep -> videoStep(effect.delta)
             is Effect.ChannelStep -> liveStep(effect.delta)
             is Effect.PageStep -> turnPage(effect.delta)
@@ -2479,7 +2480,7 @@ class AppViewModel internal constructor(
             OpenAction.SHORT_FEED -> {
                 val cards = list.filterNot { it.reservationOnly() || it.isUserCard || it.isDynamicPostCard }.ifEmpty { listOf(card) }
                 playbackQueue = PlaybackQueue(cards, cards.indexOf(card).coerceAtLeast(0), feedKey)
-                intent(UiIntent.PlayShort)
+                intent(UiIntent.PlayShort(playbackQueue?.current?.source == Mode.DOUYIN))
                 playQueuedCard()
             }
         }
@@ -2581,7 +2582,7 @@ class AppViewModel internal constructor(
             PhoneCardRoute.SHORT_FEED -> {
                 val cards = list.filterNot { it.reservationOnly() || it.isUserCard || it.isDynamicPostCard }.ifEmpty { listOf(card) }
                 playbackQueue = PlaybackQueue(cards, cards.indexOf(card).coerceAtLeast(0), feedKey)
-                intent(UiIntent.PlayShort)
+                intent(UiIntent.PlayShort(playbackQueue?.current?.source == Mode.DOUYIN))
                 playQueuedCard()
             }
             PhoneCardRoute.LONG_PLAYER -> {
@@ -3128,7 +3129,7 @@ class AppViewModel internal constructor(
         if (touchRouting && card.source == Mode.HONGGUO) {
             parkBackgroundAudio(card.source)
             playbackQueue = PlaybackQueue(listOf(card), 0, null)
-            intent(UiIntent.PlayShort)
+            intent(UiIntent.PlayShort(playbackQueue?.current?.source == Mode.DOUYIN))
             return playQueuedCard(startAtSec, request.withDecodableQuality())
         }
         play(request, live = card.isLive, startAtSec = startAtSec)
@@ -3631,7 +3632,7 @@ class AppViewModel internal constructor(
         playbackQueue = PlaybackQueue(listOf(card), 0, null)
         // A drama that looped in the embedded feed left REPEAT_MODE_ONE on the reused player; clear it so binge auto-advances.
         playback.player?.repeatMode = Player.REPEAT_MODE_OFF
-        intent(UiIntent.PlayShort)
+        intent(UiIntent.PlayShort(playbackQueue?.current?.source == Mode.DOUYIN))
         // The feed's next card was warming; the binge's next page is the next episode.
         clearPrefetched()
         if (episodeIndex != null && episodeIndex != playback.session?.currentEpisodeIndex) playEpisode(episodeIndex) else prefetchNext()
@@ -4001,8 +4002,7 @@ class AppViewModel internal constructor(
         val st = remote as? RemoteState.ShortFeed ?: return
         selectShortDrawerTab(tab)
         if (st.phase == ShortPhase.SIDE_DRAWER) return
-        if (st.phase != ShortPhase.FEED_PLAYING) intent(UiIntent.PickedFromList)
-        onKey(KeyInput(RemoteKey.RIGHT, KeyPhase.UP))
+        apply(RemoteMachine.onIntent(st.copy(phase = ShortPhase.FEED_PLAYING, pendingOk = false, seek = null), UiIntent.OpenShortDrawer))
     }
 
     fun openRelatedWorksDrawer() = openShortDrawer(ShortDrawerTab.RELATED)

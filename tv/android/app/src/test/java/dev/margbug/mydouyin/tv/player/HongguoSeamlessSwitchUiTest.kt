@@ -247,7 +247,7 @@ class HongguoSeamlessSwitchUiTest {
         // Cold open of Episode 1 before first frame: poster cover + loading pill are shown (#265).
         composeRule.runOnIdle {
             attachPlayer(vm.playback, fakePlayer.asExoPlayer())
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(
                 episodeSession(epIndex = 0, durationSec = 120),
                 PlayRequest(Mode.HONGGUO, dramaCard.id, episodeIndex = 0, episodeId = "ep-1"),
@@ -339,7 +339,7 @@ class HongguoSeamlessSwitchUiTest {
         // Cold open of Ep 1 on TV shows poster cover until first frame renders.
         composeRule.runOnIdle {
             attachPlayer(vm.playback, fakePlayer.asExoPlayer())
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(
                 episodeSession(epIndex = 0, durationSec = 120),
                 PlayRequest(Mode.HONGGUO, dramaCard.id, episodeIndex = 0, episodeId = "ep-1"),

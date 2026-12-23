@@ -177,7 +177,7 @@ class CompactTouchLayoutAndGridTest {
             actions = PlayActions(canLike = true, canCollect = true, canFollow = true),
         )
         compose.runMain {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(session, PlayRequest(session.source, session.id), startAtSec = 0)
         }
         // The phone feed follows from the avatar badge on the rail, which a long name cannot push off screen.

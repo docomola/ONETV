@@ -183,7 +183,7 @@ class RemoteMachineTest {
 
     @Test
     fun shortFeedSwitchesItemsAndHoldRightIsDoubleSpeed() {
-        val d = Driver(RemoteState.BrowseContent).intent(UiIntent.PlayShort)
+        val d = Driver(RemoteState.BrowseContent).intent(UiIntent.PlayShort())
         d.down(DOWN).down(DOWN, repeat = 1).down(UP).down(OK).down(OK, repeat = 1).up(OK)
         assertEquals(listOf(Effect.FeedStep(1), Effect.FeedStep(-1), Effect.TogglePlayPause), d.effects)
 
@@ -279,7 +279,7 @@ class RemoteMachineTest {
     fun creatorSheetRoundTripsWithShortFeedAndClosesPlayerWhenOpenedFromPlayback() {
         val fromBrowse = Driver(RemoteState.BrowseContent)
             .intent(UiIntent.OpenCreator)
-            .intent(UiIntent.PlayShort)
+            .intent(UiIntent.PlayShort())
         assertEquals(RemoteState.ShortFeed(RemoteState.CreatorSheet), fromBrowse.state)
         fromBrowse.down(BACK)
         assertEquals(RemoteState.CreatorSheet, fromBrowse.state)

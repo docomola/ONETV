@@ -94,7 +94,7 @@ class HongguoLandscape882Test {
         val vm = readyVm()
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         compose.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             val hg = hongguo()
             vm.playback.applyOpenedState(hg, PlayRequest(Mode.HONGGUO, hg.id), origin = MediaCard(Mode.HONGGUO, hg.id, isVertical = true))
         }
@@ -137,7 +137,7 @@ class HongguoLandscape882Test {
         val vm = readyVm()
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         compose.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             val hg = hongguo().copy(
                 cover = "http://127.0.0.1/hg-1.jpg",
                 qualities = listOf(QualityOption("720p", "高清", active = true), QualityOption("1080p", "超清")),

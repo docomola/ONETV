@@ -202,7 +202,7 @@ class TouchShortVideoScaleUiTest {
         val first = hongguoSession().copy(aspectRatio = 16f / 9f, isVertical = false)
         val request = PlayRequest(first.source, first.id)
         composeRule.runMain {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             pb.applyOpenedState(first, request)
             pb.onFirstFrameRendered()
             pb.onVideoSize(VideoSize.UNKNOWN)
@@ -267,7 +267,7 @@ class TouchShortVideoScaleUiTest {
         val first = PlaySession(sessionId = "first", source = Mode.DOUYIN, id = "1", streamUrl = "")
         val request = PlayRequest(first.source, first.id)
         composeRule.runMain {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             pb.applyOpenedState(first, request)
             pb.onVideoSize(VideoSize(1920, 1080))
         }
@@ -307,7 +307,7 @@ class TouchShortVideoScaleUiTest {
         }
         composeRule.runMain {
             val hg = hongguoSession()
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(hg, PlayRequest(Mode.HONGGUO, hg.id), startAtSec = 0, origin = MediaCard(Mode.HONGGUO, hg.id, isVertical = true))
         }
         composeRule.idleMain()

@@ -187,7 +187,7 @@ class InteractionFeedback967Test {
         val vm = readyVm()
         compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         compose.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(douyin("v1"), PlayRequest(Mode.DOUYIN, "v1"))
         }
         compose.waitForIdle()

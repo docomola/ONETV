@@ -404,7 +404,7 @@ class PhoneAudioSessionTest {
         val vm = core.readyVm(Mode.DOUYIN).also { vms += it }
         compose.runMain {
             vm.setTouchRouting(true)
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
         }
         core.setState(vm, "playbackQueue", PlaybackQueue(cards.take(3), 0, "douyin/recommend"))
         return vm

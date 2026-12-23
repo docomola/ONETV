@@ -30,7 +30,18 @@ sealed interface RemoteState {
         val phase: LongPhase = LongPhase.Playing,
         val pendingOk: Boolean = false,
     ) : RemoteState
-    data class ShortFeed(val returnTo: RemoteState, val phase: ShortPhase = ShortPhase.FEED_PLAYING) : RemoteState
+    /**
+     * [douyinUi]: the PC-style Douyin player — OK pauses (a hold opens the comments), ←/→ scrub the
+     * progress bar, 菜单 opens the playback settings. [pendingOk] is an OK pressed but not yet released;
+     * [seek] is a ←/→ scrub in progress.
+     */
+    data class ShortFeed(
+        val returnTo: RemoteState,
+        val phase: ShortPhase = ShortPhase.FEED_PLAYING,
+        val pendingOk: Boolean = false,
+        val seek: ShortSeek? = null,
+        val douyinUi: Boolean = false,
+    ) : RemoteState
     /** MyFanqie's reader. [overlay] is the settings menu or in-reader TOC; [pendingOk] a pressed OK not yet a tap or a hold. */
     data class Reader(
         val returnTo: RemoteState,
@@ -53,6 +64,9 @@ sealed interface LongPhase {
 /** [OPTIONS] is the quality and speed picker, opened from the action dock. */
 enum class ShortPhase { FEED_PLAYING, SPEED_2X, SIDE_DRAWER, ACTION_DOCK, OPTIONS }
 
+/** A ←/→ scrub in the short feed: [offsetSec] is the pending seek, committed when [held] is released or OK is pressed. */
+data class ShortSeek(val offsetSec: Int, val held: RemoteKey)
+
 /** Mutually exclusive overlays on top of the MyFanqie reader. */
 enum class ReaderOverlay { NONE, MENU, TOC }
 
@@ -67,7 +81,10 @@ sealed interface UiIntent {
     data object OpenDetail : UiIntent
     data object OpenCreator : UiIntent
     data class PlayLong(val live: Boolean) : UiIntent
-    data object PlayShort : UiIntent
+    /** [douyinUi] starts the PC-style Douyin player keys (OK pause, ←/→ scrub, held OK comments, 菜单 settings). */
+    data class PlayShort(val douyinUi: Boolean = false) : UiIntent
+    /** Opens the short feed's side drawer (comments, episodes…). */
+    data object OpenShortDrawer : UiIntent
     data object PlayerSurfaceClick : UiIntent
     /** An item in the bottom drawer or channel list was chosen. */
     data object PickedFromList : UiIntent
@@ -100,6 +117,8 @@ sealed interface Effect {
     /** A held 2× starts ([on]) or ends; the picked speed comes back after it. */
     data class Boost(val on: Boolean) : Effect
     data class FeedStep(val delta: Int) : Effect
+    /** The short feed's drawer opened from a held OK: show its comments. */
+    data object OpenShortComments : Effect
     data class VideoStep(val delta: Int) : Effect
     data class ChannelStep(val delta: Int) : Effect
     /** A page down (+1) or up (-1) in the reader; past either end of a chapter it turns to the next or previous one. */
@@ -165,17 +184,23 @@ object RemoteMachine {
             else -> Transition(RemoteState.CreatorSheet)
         }
         is UiIntent.PlayLong -> Transition(RemoteState.LongPlayer(intent.live, returnTarget(state)))
-        UiIntent.PlayShort -> Transition(RemoteState.ShortFeed(returnTarget(state)))
+        is UiIntent.PlayShort -> Transition(RemoteState.ShortFeed(returnTarget(state), douyinUi = intent.douyinUi))
+        UiIntent.OpenShortDrawer ->
+            (state as? RemoteState.ShortFeed)?.let { Transition(it.copy(phase = ShortPhase.SIDE_DRAWER, pendingOk = false, seek = null)) } ?: Transition(state)
         UiIntent.PlayerSurfaceClick -> playerSurfaceClick(state)
         UiIntent.PickedFromList -> when (state) {
             is RemoteState.LongPlayer -> Transition(state.copy(phase = LongPhase.Playing))
-            is RemoteState.ShortFeed -> Transition(state.copy(phase = ShortPhase.FEED_PLAYING))
+            is RemoteState.ShortFeed -> Transition(state.copy(phase = ShortPhase.FEED_PLAYING, pendingOk = false, seek = null))
             else -> Transition(state)
         }
         UiIntent.LeftDrawerEdge ->
-            if (state is RemoteState.ShortFeed && state.phase == ShortPhase.SIDE_DRAWER) Transition(state.copy(phase = ShortPhase.FEED_PLAYING)) else Transition(state)
+            if (state is RemoteState.ShortFeed && state.phase == ShortPhase.SIDE_DRAWER) {
+                Transition(state.copy(phase = ShortPhase.FEED_PLAYING, pendingOk = false, seek = null))
+            } else {
+                Transition(state)
+            }
         UiIntent.OpenPlaybackOptions ->
-            (state as? RemoteState.ShortFeed)?.let { Transition(it.copy(phase = ShortPhase.OPTIONS)) } ?: Transition(state)
+            (state as? RemoteState.ShortFeed)?.let { Transition(it.copy(phase = ShortPhase.OPTIONS, pendingOk = false, seek = null)) } ?: Transition(state)
         is UiIntent.OpenModal -> Transition(RemoteState.Modal(intent.kind, state))
         UiIntent.CloseModal -> (state as? RemoteState.Modal)?.let(::closeModal) ?: Transition(state)
         UiIntent.ClosePlayer -> when (state) {
@@ -323,6 +348,7 @@ object RemoteMachine {
     private fun shortFeed(state: RemoteState.ShortFeed, input: KeyInput): Transition {
         val key = input.key
         if (key == RemoteKey.MENU && input.repeat > 0) return Transition(state)
+        if (state.douyinUi) return douyinShortFeed(state, input)
         return when (state.phase) {
             ShortPhase.FEED_PLAYING -> when {
                 key == RemoteKey.RIGHT && input.phase == KeyPhase.DOWN ->
@@ -377,6 +403,86 @@ object RemoteMachine {
             }
         }
     }
+
+    /**
+     * Douyin's PC-style player: a tap of OK pauses (held, it opens the comments); ←/→ scrub the progress
+     * bar (the preview grows while held and is committed on release or OK); ↑/↓ switch videos; 菜单 opens
+     * the playback settings. Back closes the settings or the drawer, then leaves the player.
+     */
+    private fun douyinShortFeed(state: RemoteState.ShortFeed, input: KeyInput): Transition {
+        val key = input.key
+        val seek = state.seek
+        if (seek != null) {
+            return when {
+                (key == RemoteKey.LEFT || key == RemoteKey.RIGHT) && input.phase == KeyPhase.DOWN ->
+                    Transition(state.copy(seek = ShortSeek(seek.offsetSec + direction(key) * seekStep(input.repeat), key)))
+                key == seek.held && input.phase == KeyPhase.UP -> commitShortSeek(state, seek)
+                key == RemoteKey.OK && input.phase == KeyPhase.DOWN -> commitShortSeek(state, seek)
+                key == RemoteKey.BACK && input.phase == KeyPhase.DOWN -> Transition(state.copy(seek = null, pendingOk = false))
+                else -> Transition(state)
+            }
+        }
+        return when (state.phase) {
+            ShortPhase.FEED_PLAYING -> when {
+                key == RemoteKey.OK -> when {
+                    input.phase == KeyPhase.UP ->
+                        if (state.pendingOk) Transition(state.copy(pendingOk = false), listOf(Effect.TogglePlayPause))
+                        else Transition(state)
+                    input.repeat > 0 ->
+                        if (state.pendingOk) {
+                            Transition(state.copy(phase = ShortPhase.SIDE_DRAWER, pendingOk = false), listOf(Effect.OpenShortComments))
+                        } else {
+                            Transition(state)
+                        }
+                    else -> Transition(state.copy(pendingOk = true))
+                }
+                key == RemoteKey.LEFT || key == RemoteKey.RIGHT -> when (input.phase) {
+                    KeyPhase.DOWN ->
+                        if (input.repeat == 0) {
+                            Transition(state.copy(seek = ShortSeek(direction(key) * SEEK_STEP_SEC, key), pendingOk = false))
+                        } else {
+                            Transition(state)
+                        }
+                    KeyPhase.UP -> Transition(state)
+                }
+                else -> onDown(state, input) {
+                    when (key) {
+                        RemoteKey.UP, RemoteKey.CHANNEL_UP, RemoteKey.PREVIOUS ->
+                            Transition(state, if (input.repeat == 0) listOf(Effect.FeedStep(-1)) else emptyList())
+                        RemoteKey.DOWN, RemoteKey.CHANNEL_DOWN, RemoteKey.NEXT ->
+                            Transition(state, if (input.repeat == 0) listOf(Effect.FeedStep(+1)) else emptyList())
+                        RemoteKey.MENU -> Transition(state.copy(phase = ShortPhase.OPTIONS, pendingOk = false))
+                        RemoteKey.PLAY_PAUSE -> Transition(state, if (input.repeat == 0) listOf(Effect.TogglePlayPause) else emptyList())
+                        RemoteKey.PLAY -> Transition(state, listOf(Effect.SetPlaying(true)))
+                        RemoteKey.PAUSE -> Transition(state, listOf(Effect.SetPlaying(false)))
+                        RemoteKey.FAST_FORWARD -> Transition(state, listOf(Effect.SeekBy(SEEK_STEP_SEC)))
+                        RemoteKey.REWIND -> Transition(state, listOf(Effect.SeekBy(-SEEK_STEP_SEC)))
+                        RemoteKey.BACK -> Transition(state.returnTo, listOf(Effect.ClosePlayer))
+                        RemoteKey.OK -> Transition(state)
+                    }
+                }
+            }
+            // The Douyin player never enters the 2× hold; keep the phase inert if it is ever reached.
+            ShortPhase.SPEED_2X -> Transition(state.copy(phase = ShortPhase.FEED_PLAYING))
+            ShortPhase.SIDE_DRAWER -> onDown(state, input) {
+                when (key) {
+                    RemoteKey.BACK -> Transition(state.copy(phase = ShortPhase.FEED_PLAYING, pendingOk = false))
+                    RemoteKey.MENU -> Transition(state.copy(phase = ShortPhase.OPTIONS, pendingOk = false))
+                    else -> pass(state)
+                }
+            }
+            ShortPhase.OPTIONS -> onDown(state, input) {
+                if (key == RemoteKey.BACK || key == RemoteKey.MENU) Transition(state.copy(phase = ShortPhase.FEED_PLAYING)) else pass(state)
+            }
+            // The action dock is gone from the Douyin player; behave like the settings overlay if entered.
+            ShortPhase.ACTION_DOCK -> onDown(state, input) {
+                if (key == RemoteKey.BACK || key == RemoteKey.MENU) Transition(state.copy(phase = ShortPhase.FEED_PLAYING)) else pass(state)
+            }
+        }
+    }
+
+    private fun commitShortSeek(state: RemoteState.ShortFeed, seek: ShortSeek) =
+        Transition(state.copy(seek = null, phase = ShortPhase.FEED_PLAYING), if (seek.offsetSec != 0) listOf(Effect.SeekBy(seek.offsetSec)) else emptyList())
 
     /** Closing a modal over the browse layer hands focus back to the zone it came from. */
     private fun closeModal(state: RemoteState.Modal) =

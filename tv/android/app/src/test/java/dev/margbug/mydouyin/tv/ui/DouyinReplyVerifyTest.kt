@@ -128,7 +128,7 @@ class DouyinReplyVerifyTest {
         composeRule.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         val session = PlaySession(sessionId = "v1", source = Mode.DOUYIN, id = "v1", streamUrl = server.url("/video.mp4").toString())
         composeRule.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(session, PlayRequest(Mode.DOUYIN, "v1"), startAtSec = 0)
             vm.openShortDrawer(ShortDrawerTab.COMMENTS)
         }

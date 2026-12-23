@@ -320,7 +320,7 @@ class TvVideoScaleAndApi23SurfaceTest {
             compose.onNodeWithText(label).assertIsDisplayed().performClick()
             checkSaved(VideoScaleMode.CROP_ZOOM)
             compose.runMain {
-                vm.intent(UiIntent.PlayShort)
+                vm.intent(UiIntent.PlayShort())
                 vm.playback.applyOpenedState(portrait, PlayRequest(portrait.source, portrait.id))
                 vm.playback.onVideoSize(VideoSize(1080, 1920, 1.7778f))
                 vm.playback.onFirstFrameRendered()

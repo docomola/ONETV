@@ -203,7 +203,7 @@ class EpisodeSelectionOrderAndFocusTest {
         assertEquals("series1", commentTargetId(session.copy(episodes = emptyList())))
         composeRule.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         composeRule.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(session, request, startAtSec = 0)
             vm.openShortDrawer(ShortDrawerTab.COMMENTS)
         }

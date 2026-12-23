@@ -21,7 +21,8 @@ import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIcons
  */
 enum class Glyph {
     Search, Back, Phone, Download, Play, Pause, Check, Plus, Close, Refresh, History, Star, StarOutline,
-    User, Block, Hot, Heart, Share, Rewind, FastForward, Folder, Video, File, Disk, Backspace, LiveDot;
+    User, Block, Hot, Heart, HeartOutline, Comment, Sliders, Share, Rewind, FastForward, Folder, Video, File,
+    Disk, Backspace, LiveDot;
 
     val vector: ImageVector
         get() = when (this) {
@@ -42,6 +43,9 @@ enum class Glyph {
             Block -> GlyphPaths.Block
             Hot -> GlyphPaths.Hot
             Heart -> PhoneIcons.HeartFilled
+            HeartOutline -> PhoneIcons.Heart
+            Comment -> PhoneIcons.Comment
+            Sliders -> PhoneIcons.Sliders
             Share -> PhoneIcons.Share
             Rewind -> GlyphPaths.Rewind
             FastForward -> GlyphPaths.FastForward

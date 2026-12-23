@@ -110,7 +110,7 @@ class BiliDescription811Test {
         val vm = createReadyVm()
         composeRule.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         composeRule.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(session(true), PlayRequest(Mode.BILI, "BV1"), startAtSec = 0)
         }
         composeRule.onNodeWithText("简介 ▾").performTouchInput { click() }
@@ -123,7 +123,7 @@ class BiliDescription811Test {
         val vm = createReadyVm()
         composeRule.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
         composeRule.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(session(true), PlayRequest(Mode.BILI, "BV1"), startAtSec = 0)
         }
         composeRule.onNodeWithText(DESC).assertDoesNotExist()

@@ -350,7 +350,7 @@ class ShortProgressUiTest {
         }
         composeRule.runOnIdle {
             attachPlayer(vm.playback, player.asExoPlayer())
-            vm.intent(if (short) UiIntent.PlayShort else UiIntent.PlayLong(live = false))
+            vm.intent(if (short) UiIntent.PlayShort() else UiIntent.PlayLong(live = false))
             vm.playback.applyOpenedState(session, PlayRequest(session.source, session.id))
         }
         val stage = composeRule.onRoot()
@@ -440,7 +440,7 @@ class ShortProgressUiTest {
         composeRule.setContent { CompositionLocalProvider(LocalIsTv provides tv) { AppRoot(vm) } }
         composeRule.runOnIdle {
             attachPlayer(vm.playback, player.asExoPlayer())
-            vm.intent(if (short) UiIntent.PlayShort else UiIntent.PlayLong(live = false))
+            vm.intent(if (short) UiIntent.PlayShort() else UiIntent.PlayLong(live = false))
             vm.playback.applyOpenedState(session, PlayRequest(session.source, session.id))
         }
         val speedBadge = hasText("倍速中", substring = true) or hasText("倍速播放", substring = true)
@@ -641,7 +641,7 @@ class ShortProgressUiTest {
         // 1. Non-live Douyin video shows interactive seek bar and mm:ss / mm:ss readout.
         composeRule.runOnIdle {
             attachPlayer(vm.playback, fakePlayer.asExoPlayer())
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(dy, PlayRequest(Mode.DOUYIN, dy.id), startAtSec = 45, origin = MediaCard(Mode.DOUYIN, dy.id, isVertical = true))
         }
         composeRule.waitForIdle()
@@ -700,7 +700,7 @@ class ShortProgressUiTest {
             }
         }
         composeRule.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(hg, PlayRequest(Mode.HONGGUO, hg.id), startAtSec = 75, origin = MediaCard(Mode.HONGGUO, hg.id, isVertical = true))
         }
         composeRule.waitForIdle()
@@ -745,7 +745,7 @@ class ShortProgressUiTest {
         // 1. Douyin VOD on TV: stage progress bar + InfoPanel timestamp.
         composeRule.runOnIdle {
             attachPlayer(vm.playback, fakePlayer.asExoPlayer())
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(dy, PlayRequest(Mode.DOUYIN, dy.id), startAtSec = 60)
         }
         composeRule.waitForIdle()
@@ -851,7 +851,7 @@ class ShortProgressUiTest {
         }
         composeRule.runOnIdle {
             attachPlayer(vm.playback, fakePlayer.asExoPlayer())
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(dy, PlayRequest(Mode.DOUYIN, dy.id), startAtSec = 60)
         }
         composeRule.waitForIdle()
@@ -905,7 +905,7 @@ class ShortProgressUiTest {
         }
         composeRule.runOnIdle {
             attachPlayer(vm.playback, fakePlayer.asExoPlayer())
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(hg, PlayRequest(Mode.HONGGUO, hg.id), startAtSec = 150)
         }
         // The fake player is paused: neither opening nor pausing shows the panel.

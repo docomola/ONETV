@@ -119,7 +119,7 @@ class CommentSwipe983Test {
             author = "作者甲", authorId = "sec-author",
         )
         compose.runOnIdle {
-            vm.intent(UiIntent.PlayShort)
+            vm.intent(UiIntent.PlayShort())
             vm.playback.applyOpenedState(session, PlayRequest(Mode.DOUYIN, "v1"), startAtSec = 0)
             vm.openShortDrawer(ShortDrawerTab.COMMENTS)
         }

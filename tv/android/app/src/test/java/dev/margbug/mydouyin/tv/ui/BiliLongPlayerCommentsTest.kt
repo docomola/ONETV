@@ -415,7 +415,7 @@ class BiliLongPlayerCommentsTest {
         fun open(id: String) {
             val session = PlaySession(sessionId = id, source = Mode.DOUYIN, id = id, streamUrl = server.url("/video.mp4").toString())
             composeRule.runOnIdle {
-                vm.intent(UiIntent.PlayShort)
+                vm.intent(UiIntent.PlayShort())
                 vm.playback.applyOpenedState(session, PlayRequest(Mode.DOUYIN, id), startAtSec = 0)
                 vm.openShortDrawer(ShortDrawerTab.COMMENTS)
             }
@@ -440,7 +440,7 @@ class BiliLongPlayerCommentsTest {
         val session = PlaySession("photos", source, "BVphotos", streamUrl = server.url("/video.mp4").toString())
         composeRule.setContent { CompositionLocalProvider(LocalIsTv provides tv) { AppRoot(vm) } }
         composeRule.runOnIdle {
-            vm.intent(if (tv) UiIntent.PlayLong(live = false) else UiIntent.PlayShort)
+            vm.intent(if (tv) UiIntent.PlayLong(live = false) else UiIntent.PlayShort())
             vm.playback.applyOpenedState(session, PlayRequest(source, session.id))
             if (tv) vm.onKey(KeyInput(RemoteKey.MENU, KeyPhase.DOWN)) else vm.openShortDrawer(ShortDrawerTab.COMMENTS)
         }
